@@ -212,6 +212,7 @@
     <div class="row">
       <button id="rbStop" class="btn danger" disabled>STOP NOW</button>
       <button id="rbManual" class="btn" hidden>I paused it myself</button>
+      <button id="rbStopPlayer" class="btn danger" hidden>Stop the player</button>
     </div>
     <p id="rbResults"></p>
     <div class="row"><button id="rbClose" class="btn" hidden>Close</button></div>
@@ -222,7 +223,7 @@
 <script>
 'use strict';
 
-const VERSION = 'v4.0: Download Helper';
+const VERSION = 'v4.1: Download Helper';
 
 // Optional anonymous visit counter (GoatCounter). Put your GoatCounter site code here, e.g. 'yoto-library-check'. Leave empty for no counter.
 const GOATCOUNTER_CODE = '';
@@ -1110,8 +1111,13 @@ function resultRow(card, metaHtml, tagText, tagClass, pickDevice) {
     const cb = el('input', { type: 'checkbox', class: 'pick', 'aria-label': 'Select ' + card.title });
     cb.dataset.id = card.id; cb.checked = state.sel.has(card.id);
     li.prepend(cb);
-    const when = (state.sent[pickDevice] || {})[card.id];
-    if (when) { meta.innerHTML += ' · <b>sent to player ' + esc(niceDate(when)) + '</b>'; li.append(el('span', { class: 'tag sent' }, 'SENT')); return li; }
+    const w = (state.sent[pickDevice] || {})[card.id];
+    if (w) {
+      const probable = typeof w === 'object' && w.p, when = typeof w === 'object' ? w.t : w;
+      meta.innerHTML += probable ? ' · <b>probably sent ' + esc(niceDate(when)) + '</b>: check the Yoto app' : ' · <b>sent to player ' + esc(niceDate(when)) + '</b>';
+      li.append(el('span', { class: 'tag ' + (probable ? 'warn' : 'sent') }, probable ? 'CHECK' : 'SENT'));
+      return li;
+    }
   }
   if (tagText) li.append(el('span', { class: 'tag' + (tagClass ? ' ' + tagClass : '') }, tagText));
   return li;
@@ -1209,7 +1215,12 @@ function renderResults(fresh = true) {
 /* ---------- send to player ---------- */
 // Starts a playlist on the player so it downloads it, exactly as inserting its card would, then stops it.
 // Only start, stop and "what are you doing?" messages are ever sent. Nothing else (volume, sleep timer, Bluetooth, restart) is ever sent.
-const SEND = { playSeconds: 20, stateWaitMs: 6000, extraWaitMs: 800, stopWaitMs: 3000, gapMs: 4000, max: 10 };
+const SEND = {
+  playSeconds: 20, stateWaitMs: 6000, extraWaitMs: 0, stopWaitMs: 3000, gapMs: 6000, max: 10,
+  idleRetries: 3, idleRetryMs: 5000,          // a player that has just been stopped can take a few seconds to settle
+  verifyRounds: 4, verifyWaitMs: 3000, verifyGapMs: 3000,   // before Stop, make sure it really started playing
+  settleRounds: 3, settleWaitMs: 3000, settleGapMs: 4000   // after Stop, wait a few seconds, then make sure it stayed stopped (a slow player can start playing late)
+};
 const MQTT_URL = 'wss://aqrphjqbp3u2z-ats.iot.eu-west-2.amazonaws.com/mqtt';
 const MQTT_AUTHORIZER = 'PublicJWTAuthorizer';
 const MQTT_LIBS = ['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js'];
@@ -1220,7 +1231,9 @@ const tx = {
 function txNote(what) { tx.log.push({ t: new Date().toISOString().slice(11, 19), what }); if (tx.log.length > 120) tx.log.shift(); }
 function hasControl() { const t = getTokens(); return !!(t && t.ctl); }
 function clearSent(deviceId) { if (deviceId && state.sent[deviceId]) { delete state.sent[deviceId]; writeJson('lc_sent', state.sent); } }
-function markSent(deviceId, cardId) { (state.sent[deviceId] = state.sent[deviceId] || {})[cardId] = Date.now(); writeJson('lc_sent', state.sent); }
+function markSent(deviceId, cardId, probable) { (state.sent[deviceId] = state.sent[deviceId] || {})[cardId] = probable ? { t: Date.now(), p: 1 } : Date.now(); writeJson('lc_sent', state.sent); }
+// true when we are sure it went (a "probably sent" one can be ticked and sent again)
+function sentSure(deviceId, id) { const w = (state.sent[deviceId] || {})[id]; return !!w && !(typeof w === 'object' && w.p); }
 
 // Reasons not to start. Empty list = the player looks idle.
 function stateProblems(device, status, event) {
@@ -1305,8 +1318,9 @@ async function txAskState(waitMs) {
   } catch (e) { txNote('could not ask: ' + e.message); }
   const t0 = Date.now();
   while (tx.stateSeq === before && Date.now() - t0 < waitMs && tx.connected) await sleep(100);
-  if (tx.stateSeq > before) await sleep(SEND.extraWaitMs);
-  return { status: tx.status, event: tx.lastEvent };
+  const fresh = tx.stateSeq > before;
+  if (fresh && SEND.extraWaitMs) await sleep(SEND.extraWaitMs);
+  return { status: tx.status, event: tx.lastEvent, fresh };
 }
 function txOnMessage(tp, buf) {
   let p; try { p = JSON.parse(buf.toString()); } catch (e) { return; }
@@ -1345,6 +1359,34 @@ function rbPaintStart() {
 }
 function txClear() { for (const t of tx.timers) clearTimeout(t); tx.timers = []; clearInterval(tx.countdown); tx.countdown = null; }
 
+// Is the player idle? Tries a few times, because a player that has only just been stopped can take a few seconds to settle.
+// Returns '' when it is fine to start, otherwise the reason.
+async function checkIdle(run, afterOwn) {
+  let last = '';
+  for (let attempt = 1; attempt <= 1 + SEND.idleRetries; attempt++) {
+    try {
+      await txOpen();
+      const st = await txAskState(SEND.stateWaitMs);
+      const probs = stateProblems(tx.device, st.status, st.event);
+      if (!probs.length && tx.connected && tx.client) return '';
+      // Part-way through a run, a player that is playing is almost certainly the playlist we just stopped starting up late: stop it again.
+      if (afterOwn && isPlayingEvent(st.event) && tx.connected && tx.client) {
+        run.stopReply = null;
+        tx.client.publish(txTopic('command/card/stop'), '{}', { qos: 1 });
+        txNote('player playing before the next playlist; sent card/stop');
+        const t0 = Date.now();
+        while (run.stopReply == null && tx.connected && Date.now() - t0 < SEND.stopWaitMs) await sleep(100);
+      }
+      last = probs.length ? 'Not started. ' + probs.join(' ') : 'Not started: the connection closed before the playlist could be started. Nothing was played.';
+    } catch (e) {
+      if (e.message === 'signin') { run.signin = true; return 'Not started: your sign-in has run out. Sign in again.'; }
+      last = 'Not started: ' + (e.message || String(e));
+    }
+    txClose();
+    if (attempt <= SEND.idleRetries) { rbMsg('soft', 'The player looks busy or is slow to answer. Checking again in a few seconds (' + attempt + ' of ' + SEND.idleRetries + ')…'); await sleep(SEND.idleRetryMs); }
+  }
+  return last;
+}
 // One playlist: fresh connection, idle check, start, wait, then Stop. Resolves 'stopped', 'aborted' or 'unconfirmed'.
 async function runOne(card, idx, total) {
   const run = { title: card.title, cardId: card.id, started: 0, stopped: false, stopping: false, stopConfirmed: false, manualStop: false, startReply: null, stopReply: null, sawPlaying: false, aborted: '', signin: false };
@@ -1353,19 +1395,8 @@ async function runOne(card, idx, total) {
   $('rbSeq').textContent = 'Playlist ' + idx + ' of ' + total + ': ' + card.title;
   $('rbStop').disabled = true; $('rbStop').textContent = 'STOP NOW'; $('rbManual').hidden = true;
   $('rbCount').textContent = 'Checking…'; rbMsg('soft', 'Connecting and checking that the player is idle. Nothing has been started yet.'); rbMsg2('soft', '');
-  let proceed = false;
-  try {
-    await txOpen();
-    const st = await txAskState(SEND.stateWaitMs);
-    const probs = stateProblems(tx.device, st.status, st.event);
-    if (probs.length) run.aborted = 'Not started. ' + probs.join(' ');
-    else if (!tx.connected || !tx.client) run.aborted = 'Not started: the connection closed before the playlist could be started. Nothing was played.';
-    else proceed = true;
-  } catch (e) {
-    run.signin = e.message === 'signin';
-    run.aborted = run.signin ? 'Not started: your sign-in has run out. Sign in again.' : 'Not started: ' + (e.message || String(e));
-  }
-  if (!proceed) { rbMsg('err', run.aborted); $('rbCount').textContent = 'Not started'; txClose(); return 'aborted'; }
+  const why = await checkIdle(run, idx > 1);
+  if (why) { run.aborted = why; rbMsg('err', why); $('rbCount').textContent = 'Not started'; txClose(); return 'aborted'; }
   run.started = Date.now();
   txNote('sending card/start (' + card.id + ')');
   tx.client.publish(txTopic('command/card/start'), JSON.stringify({ uri: 'https://yoto.io/' + run.cardId }), { qos: 1 });
@@ -1378,24 +1409,63 @@ async function runOne(card, idx, total) {
   rbPaintStart();
   return run.done;
 }
-// Sends Stop and waits for the player to confirm it. Reconnects if needed. Never assumes it worked.
+const isPlayingEvent = (ev) => !!ev && String(ev.playbackStatus || '').toLowerCase() === 'playing';
+// Makes sure it really started, sends Stop and waits for the player to confirm it, then makes sure it stays stopped. Never assumes.
 async function stopSequence(why) {
   const run = tx.run;
   if (!run || !run.started || run.stopping || run.stopped) return;
   run.stopping = true; tx.pendingStop = true;
   clearInterval(tx.countdown); tx.countdown = null;
-  $('rbCount').textContent = 'Stopping…'; $('rbStop').disabled = true; $('rbManual').hidden = true; rbMsg2('soft', 'Sending Stop…');
+  $('rbCount').textContent = 'Stopping…'; $('rbStop').disabled = true; $('rbManual').hidden = true; rbMsg2('soft', 'Checking the player…');
+  // 1. A slow start would be cut off before anything is saved, so give it extra time if it has not been seen playing yet.
+  if (why === 'timer' && !run.sawPlaying) {
+    for (let round = 1; round <= SEND.verifyRounds && !run.sawPlaying; round++) {
+      rbMsg2('soft', 'Waiting for the player to start playing…');
+      try {
+        if (!tx.client || !tx.connected) await txOpen();
+        const st = await txAskState(SEND.verifyWaitMs);
+        if (st.fresh && isPlayingEvent(st.event)) run.sawPlaying = true;
+      } catch (e) { txNote('start check failed: ' + (e.message || e)); }
+      if (!run.sawPlaying && round < SEND.verifyRounds) { txClose(); await sleep(SEND.verifyGapMs); }
+    }
+    txNote(run.sawPlaying ? 'player seen playing' : 'player never seen playing');
+  }
+  // 2. Stop, and wait for the player to confirm.
+  rbMsg2('soft', 'Sending Stop…');
+  const sendStop = async (label) => {
+    if (!tx.client || !tx.connected) { txNote('reconnecting to send stop (' + label + ')'); await txOpen(); }
+    run.stopReply = null;
+    tx.client.publish(txTopic('command/card/stop'), '{}', { qos: 1 });
+    txNote('sent card/stop (' + label + ')');
+    const t0 = Date.now();
+    while (run.stopReply == null && tx.connected && Date.now() - t0 < SEND.stopWaitMs) await sleep(100);
+    return run.stopReply === 'OK';
+  };
   let confirmed = false;
   for (let attempt = 1; attempt <= 4 && !confirmed; attempt++) {
-    try {
-      if (!tx.client || !tx.connected) { txNote('reconnecting to send stop (attempt ' + attempt + ')'); await txOpen(); }
-      run.stopReply = null;
-      tx.client.publish(txTopic('command/card/stop'), '{}', { qos: 1 });
-      txNote('sent card/stop (' + why + ', attempt ' + attempt + ')');
-      const t0 = Date.now();
-      while (run.stopReply == null && tx.connected && Date.now() - t0 < SEND.stopWaitMs) await sleep(100);
-      if (run.stopReply === 'OK') confirmed = true;
-    } catch (e) { txNote('stop attempt failed: ' + (e.message || e)); await sleep(500); }
+    try { confirmed = await sendStop(why + ', attempt ' + attempt); } catch (e) { txNote('stop attempt failed: ' + (e.message || e)); await sleep(500); }
+  }
+  // 3. A slow player can start playing after Stop. Check it stays stopped, and Stop again if not.
+  if (confirmed) {
+    rbMsg2('soft', 'Checking that it stays stopped…');
+    let settled = false, sawBusy = false;
+    await sleep(SEND.settleGapMs);
+    for (let r = 1; r <= SEND.settleRounds + 1 && !settled; r++) {
+      let st = null;
+      try {
+        if (!tx.client || !tx.connected) await txOpen();
+        st = await txAskState(SEND.settleWaitMs);
+      } catch (e) { txNote('settle check failed: ' + (e.message || e)); }
+      if (!st || !st.fresh) { txClose(); if (r > SEND.settleRounds) settled = true; continue; }   // no report: try again, then trust the confirmed Stop
+      if (!isPlayingEvent(st.event)) { settled = true; break; }
+      sawBusy = true;
+      if (r > SEND.settleRounds) break;
+      txNote('player playing again after stop; stopping again (' + r + ')');
+      rbMsg2('soft', 'The player started again after Stop. Stopping it again…');
+      try { await sendStop('again ' + r); } catch (e) { txNote('re-stop failed: ' + (e.message || e)); }
+    }
+    if (!settled) confirmed = false;
+    else if (sawBusy) run.restopped = true;
   }
   run.stopping = false;
   if (confirmed) {
@@ -1409,6 +1479,27 @@ async function stopSequence(why) {
   }
   if (!tx.busy) finishUi();
 }
+// "Stop the player": for when a run ends and the player is still playing. Sends Stop (and nothing else), up to 3 times, until the player confirms.
+async function stopPlayerNow() {
+  if (tx.busy || !tx.device) return;
+  const b = $('rbStopPlayer'); b.disabled = true; rbMsg2('soft', 'Sending Stop…');
+  const run = { title: '(manual stop)', stopReply: null }; tx.run = run;
+  let ok = false;
+  for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+    try {
+      await txOpen();
+      run.stopReply = null;
+      tx.client.publish(txTopic('command/card/stop'), '{}', { qos: 1 });
+      txNote('sent card/stop (stop the player button, attempt ' + attempt + ')');
+      const t0 = Date.now();
+      while (run.stopReply == null && tx.connected && Date.now() - t0 < SEND.stopWaitMs) await sleep(100);
+      ok = run.stopReply === 'OK';
+    } catch (e) { txNote('stop-the-player failed: ' + (e.message || e)); }
+    txClose();
+  }
+  rbMsg2(ok ? 'good' : 'err', ok ? 'The player confirmed Stop.' : "Couldn't confirm Stop. Use the player's own button.");
+  b.disabled = false;
+}
 function manualStopped() {
   const r = tx.run; if (!r) return;
   r.stopped = true; r.manualStop = true; tx.pendingStop = false;
@@ -1419,22 +1510,33 @@ function manualStopped() {
 function txReport() {
   return tx.results.map((r) => ({ title: r.title, id: r.cardId, startReply: r.startReply, stopReply: r.stopReply, stopConfirmed: !!r.stopConfirmed, manualStop: !!r.manualStop, sawPlayingEvent: r.sawPlaying, notStarted: r.started ? null : (r.aborted || 'not started') }));
 }
-function wentThrough(r) { return r.started && (r.startReply === 'OK' || r.sawPlaying) && r.startReply !== 'FAIL' && (r.stopConfirmed || r.manualStop); }
+// sent = seen playing; probable = the player said OK but never reported playing; unclear = no sign it started; failed = the player refused
+function outcomeOf(r) {
+  if (!r.started) return 'notstarted';
+  if (r.startReply === 'FAIL') return 'failed';
+  if (r.sawPlaying) return 'sent';
+  if (r.startReply === 'OK') return 'probable';
+  return 'unclear';
+}
+function wentThrough(r) { const o = outcomeOf(r); return (o === 'sent' || o === 'probable') && (r.stopConfirmed || r.manualStop); }
 function finishUi() {
   const dev = tx.device;
   const lines = tx.results.map((r, i) => {
     let t;
-    if (!r.started) t = r.aborted || 'Not started.';
-    else if (r.startReply === 'FAIL') t = 'The player refused to start it.';
-    else if (r.startReply === 'OK' || r.sawPlaying) t = 'Sent to the player.' + (r.stopConfirmed ? '' : (r.manualStop ? ' You paused it by hand.' : ' Stop was not confirmed.'));
-    else t = 'The player did not clearly confirm the start, so it may not have started.';
+    const o = outcomeOf(r), stopNote = r.stopConfirmed ? '' : (r.manualStop ? ' You paused it by hand.' : ' Stop was not confirmed.');
+    if (o === 'notstarted') t = r.aborted || 'Not started.';
+    else if (o === 'failed') t = 'The player refused to start it.';
+    else if (o === 'sent') t = 'Sent to the player.' + stopNote;
+    else if (o === 'probable') t = 'The player accepted it but never reported playing, so it may not have taken. Check the Yoto app.' + stopNote;
+    else t = 'No sign that it started. It may not have taken, so it is not marked as sent. Try it again.' + stopNote;
     return (i + 1) + '. ' + r.title + ': ' + t;
   });
   $('rbResults').textContent = lines.join('\n') + (tx.haltNote ? '\n\n' + tx.haltNote : '')
     + "\n\nThis page can't see download progress. Check the Yoto app's Audio download status, or do a new recording check later.";
-  if (dev) for (const r of tx.results) if (wentThrough(r)) { markSent(dev.id, r.cardId); state.sel.delete(r.cardId); }
+  if (dev) for (const r of tx.results) if (wentThrough(r)) { markSent(dev.id, r.cardId, outcomeOf(r) === 'probable'); state.sel.delete(r.cardId); }
   $('rbTitle').textContent = 'Finished';
   $('rbClose').hidden = tx.pendingStop;
+  $('rbStopPlayer').hidden = !tx.results.some((r) => r.aborted && /playing|card loaded|card in the player/i.test(r.aborted));
   renderResults(false);
 }
 
@@ -1445,8 +1547,7 @@ function orderedSendable(r) {
   return out;
 }
 function selectedCards(r) {
-  const sent = state.sent[r.deviceId] || {};
-  return orderedSendable(r).filter((c) => state.sel.has(c.id) && !sent[c.id]);
+  return orderedSendable(r).filter((c) => state.sel.has(c.id) && !sentSure(r.deviceId, c.id));
 }
 function sendPanel(r) {
   const cmp = r.cmp;
@@ -1462,10 +1563,9 @@ function sendPanel(r) {
     el('p', { class: 'note' }, 'Tick the missing or out-of-date playlists below, then send them. Each one is started on the player for ' + SEND.playSeconds + ' seconds so it downloads, then stopped (about 25 seconds each, up to ' + SEND.max + ' at a time). Keep this page open while it runs.'));
   const row = el('div', { class: 'row' });
   const mk = (label, fn) => { const b = el('button', { class: 'btn' }, label); b.addEventListener('click', () => { fn(); syncPicks(); updateSendPanel(); }); return b; };
-  const sent = state.sent[r.deviceId] || {};
   row.append(
-    mk('Tick all missing', () => { for (const c of cmp.missing) if (!sent[c.id]) state.sel.add(c.id); }),
-    mk('Tick all out of date', () => { for (const x of cmp.stale) if (!sent[x.card.id]) state.sel.add(x.card.id); }),
+    mk('Tick all missing', () => { for (const c of cmp.missing) if (!sentSure(r.deviceId, c.id)) state.sel.add(c.id); }),
+    mk('Tick all out of date', () => { for (const x of cmp.stale) if (!sentSure(r.deviceId, x.card.id)) state.sel.add(x.card.id); }),
     mk('Clear', () => state.sel.clear()));
   panel.append(row, el('p', { class: 'note', id: 'sendInfo' }));
   const l1 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk1' }), el('span', {}, 'The player is plugged in, showing red numbers, nothing is playing, and nobody is using it.'));
@@ -1505,7 +1605,7 @@ async function sendSelected() {
   const list = cards.map((c, i) => (n > 1 ? (i + 1) + '. ' : '') + c.title).join('\n');
   if (!window.confirm('Send to "' + dev.name + '":\n\n' + list + '\n\nEach plays for ' + SEND.playSeconds + ' seconds, then is stopped' + (n > 1 ? ' before the next one starts.' : '.') + ' Keep this page open.')) return;
   tx.busy = true; tx.cancel = false; tx.results = []; tx.haltNote = ''; tx.device = dev; tx.run = null;
-  $('rbTitle').textContent = 'Sending to ' + dev.name; $('rbResults').textContent = ''; $('rbClose').hidden = true; $('runbox').hidden = false;
+  $('rbTitle').textContent = 'Sending to ' + dev.name; $('rbResults').textContent = ''; $('rbClose').hidden = true; $('rbStopPlayer').hidden = true; $('runbox').hidden = false;
   for (const id of ['sendCk1', 'sendCk2']) { const b = $(id); if (b) b.checked = false; }   // confirm again before the next send
   updateSendPanel();
   try {
@@ -1555,6 +1655,7 @@ function wire() {
   });
   $('rbStop').addEventListener('click', () => { tx.cancel = true; stopSequence('button'); });
   $('rbManual').addEventListener('click', manualStopped);
+  $('rbStopPlayer').addEventListener('click', stopPlayerNow);
   $('rbClose').addEventListener('click', () => { $('runbox').hidden = true; });
   window.addEventListener('beforeunload', (e) => { if (tx.busy || tx.pendingStop) { e.preventDefault(); e.returnValue = ''; } });
   $('techClose').addEventListener('click', () => { $('tech').hidden = true; });
