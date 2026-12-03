@@ -223,7 +223,7 @@
 <script>
 'use strict';
 
-const VERSION = 'v4.1: Download Helper';
+const VERSION = 'v4.3: Download Helper';
 
 // Optional anonymous visit counter (GoatCounter). Put your GoatCounter site code here, e.g. 'yoto-library-check'. Leave empty for no counter.
 const GOATCOUNTER_CODE = '';
@@ -1339,7 +1339,7 @@ function txOnMessage(tp, buf) {
     }
   } else if (kind === 'data/events') {
     tx.lastEvent = p; tx.stateSeq++;
-    if (tx.run && p.playbackStatus === 'playing') tx.run.sawPlaying = true;
+    if (tx.run && tx.run.cardId && isRealPlaying(p, tx.run.cardId)) tx.run.sawPlaying = true;
   }
 }
 function txOnClosed(c) {
@@ -1362,7 +1362,7 @@ function txClear() { for (const t of tx.timers) clearTimeout(t); tx.timers = [];
 // Is the player idle? Tries a few times, because a player that has only just been stopped can take a few seconds to settle.
 // Returns '' when it is fine to start, otherwise the reason.
 async function checkIdle(run, afterOwn) {
-  let last = '';
+  let last = '', prev = null, cleared = false, sawStuck = false;
   for (let attempt = 1; attempt <= 1 + SEND.idleRetries; attempt++) {
     try {
       await txOpen();
@@ -1370,7 +1370,11 @@ async function checkIdle(run, afterOwn) {
       const probs = stateProblems(tx.device, st.status, st.event);
       if (!probs.length && tx.connected && tx.client) return '';
       // Part-way through a run, a player that is playing is almost certainly the playlist we just stopped starting up late: stop it again.
-      if (afterOwn && isPlayingEvent(st.event) && tx.connected && tx.client) {
+      const stuck = stuckPlaying(prev, st.event);
+      if (stuck) sawStuck = true;
+      prev = st.event;
+      if (((afterOwn && isPlayingEvent(st.event)) || (stuck && !cleared)) && tx.connected && tx.client) {
+        if (stuck) { rbMsg('soft', 'The player says it is playing but nothing is moving (it looks stuck). Sending Stop to clear it…'); if (!cleared) { cleared = true; attempt--; } }
         run.stopReply = null;
         tx.client.publish(txTopic('command/card/stop'), '{}', { qos: 1 });
         txNote('player playing before the next playlist; sent card/stop');
@@ -1383,6 +1387,7 @@ async function checkIdle(run, afterOwn) {
       last = 'Not started: ' + (e.message || String(e));
     }
     txClose();
+    if (sawStuck && /playing/.test(last)) last = 'Not started. The player says it is playing, but nothing is loaded and nothing is moving, so it looks stuck. In the official Yoto app, play anything for a few seconds and stop it, then try again here.';
     if (attempt <= SEND.idleRetries) { rbMsg('soft', 'The player looks busy or is slow to answer. Checking again in a few seconds (' + attempt + ' of ' + SEND.idleRetries + ')…'); await sleep(SEND.idleRetryMs); }
   }
   return last;
@@ -1409,6 +1414,17 @@ async function runOne(card, idx, total) {
   rbPaintStart();
   return run.done;
 }
+// The player can get stuck saying "playing" with nothing loaded and the position at 0. Really playing = the playlist is loaded or the position is moving.
+function isRealPlaying(ev, cardId) {
+  if (!ev || String(ev.playbackStatus || '').toLowerCase() !== 'playing') return false;
+  const cid = ev.cardId && String(ev.cardId).toLowerCase() !== 'none' ? String(ev.cardId) : '';
+  return (!!cid && (!cardId || cid === cardId)) || Number(ev.position) > 0;
+}
+// Playing but nothing loaded and not moving, on two checks in a row (the player's clock moved on, the position did not)
+function stuckPlaying(a, b) {
+  const idle = (e) => e && String(e.playbackStatus || '').toLowerCase() === 'playing' && (!e.cardId || String(e.cardId).toLowerCase() === 'none') && !(Number(e.position) > 0);
+  return !!(idle(a) && idle(b) && a.eventUtc !== b.eventUtc);
+}
 const isPlayingEvent = (ev) => !!ev && String(ev.playbackStatus || '').toLowerCase() === 'playing';
 // Makes sure it really started, sends Stop and waits for the player to confirm it, then makes sure it stays stopped. Never assumes.
 async function stopSequence(why) {
@@ -1424,7 +1440,7 @@ async function stopSequence(why) {
       try {
         if (!tx.client || !tx.connected) await txOpen();
         const st = await txAskState(SEND.verifyWaitMs);
-        if (st.fresh && isPlayingEvent(st.event)) run.sawPlaying = true;
+        if (st.fresh && isRealPlaying(st.event, run.cardId)) run.sawPlaying = true;
       } catch (e) { txNote('start check failed: ' + (e.message || e)); }
       if (!run.sawPlaying && round < SEND.verifyRounds) { txClose(); await sleep(SEND.verifyGapMs); }
     }
@@ -1448,7 +1464,7 @@ async function stopSequence(why) {
   // 3. A slow player can start playing after Stop. Check it stays stopped, and Stop again if not.
   if (confirmed) {
     rbMsg2('soft', 'Checking that it stays stopped…');
-    let settled = false, sawBusy = false;
+    let settled = false, sawBusy = false, lastSettle = null;
     await sleep(SEND.settleGapMs);
     for (let r = 1; r <= SEND.settleRounds + 1 && !settled; r++) {
       let st = null;
@@ -1458,6 +1474,8 @@ async function stopSequence(why) {
       } catch (e) { txNote('settle check failed: ' + (e.message || e)); }
       if (!st || !st.fresh) { txClose(); if (r > SEND.settleRounds) settled = true; continue; }   // no report: try again, then trust the confirmed Stop
       if (!isPlayingEvent(st.event)) { settled = true; break; }
+      if (stuckPlaying(lastSettle, st.event)) { settled = true; run.stuck = true; txNote('player still says playing but nothing is moving; treating as stopped'); break; }
+      lastSettle = st.event;
       sawBusy = true;
       if (r > SEND.settleRounds) break;
       txNote('player playing again after stop; stopping again (' + r + ')');
@@ -1466,6 +1484,7 @@ async function stopSequence(why) {
     }
     if (!settled) confirmed = false;
     else if (sawBusy) run.restopped = true;
+    if (run.stuck) rbMsg2('warn', 'Stop was confirmed, but the player still says "playing" with nothing loaded. It may be stuck: if the next one will not start, press "Stop the player".');
   }
   run.stopping = false;
   if (confirmed) {
@@ -1566,7 +1585,8 @@ function sendPanel(r) {
   row.append(
     mk('Tick all missing', () => { for (const c of cmp.missing) if (!sentSure(r.deviceId, c.id)) state.sel.add(c.id); }),
     mk('Tick all out of date', () => { for (const x of cmp.stale) if (!sentSure(r.deviceId, x.card.id)) state.sel.add(x.card.id); }),
-    mk('Clear', () => state.sel.clear()));
+    mk('Clear', () => state.sel.clear()),
+    mk('Forget "sent" marks', () => { clearSent(r.deviceId); renderResults(false); }));
   panel.append(row, el('p', { class: 'note', id: 'sendInfo' }));
   const l1 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk1' }), el('span', {}, 'The player is plugged in, showing red numbers, nothing is playing, and nobody is using it.'));
   const l2 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk2' }), el('span', {}, "I've checked the player's volume is turned to a level I'm happy for it to play at right now."));
