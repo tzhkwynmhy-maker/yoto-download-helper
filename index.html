@@ -125,27 +125,80 @@
   #runbox h2 { margin: 0; } #runbox p { margin: 0; line-height: 1.45; }
   #rbCount { font-size: 2rem; font-weight: 800; }
   #rbResults { white-space: pre-wrap; font-size: .92rem; color: var(--soft); margin: 0; }
+
+  a { color: var(--accent-dark); }
+  #login .logo { border-radius: 20px; box-shadow: 0 4px 14px rgba(60,40,90,.18); }
+  #login .tagline { font-size: 1.3rem; font-weight: 800; color: var(--ink); }
+  #login .lead { color: var(--soft); }
+  #login ol.how { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 34rem; width: 100%; counter-reset: s; }
+  #login ol.how li { counter-increment: s; background: #fff; border-radius: 16px; padding: 12px 14px 12px 52px; text-align: left; position: relative; box-shadow: 0 2px 8px rgba(60,40,90,.08); }
+  #login ol.how li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  #login ol.how li b { display: block; }
+  #login ol.how li span { color: var(--soft); font-size: .95rem; line-height: 1.4; }
+  #login .fine { font-size: .9rem; }
+  #login details.more { font-size: .92rem; color: var(--soft); max-width: 34rem; text-align: left; width: 100%; }
+  #login details.more summary { cursor: pointer; font-weight: 700; color: var(--accent-dark); text-align: center; }
+  #login details.more p, #login details.more ul { margin: 8px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand img { border-radius: 10px; flex: none; }
+  .brand h1 { font-size: 1.3rem; line-height: 1.15; }
+  .brand .sub { color: var(--soft); font-size: .82rem; line-height: 1.3; }
+  .menuwrap { position: relative; flex: none; }
+  #moreMenu { position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(60,40,90,.22); min-width: 12rem; overflow: hidden; z-index: 20; }
+  #moreMenu .mi { display: block; width: 100%; text-align: left; padding: 13px 16px; background: none; font-weight: 700; color: var(--ink); text-decoration: none; border-bottom: 1px solid #f3ead9; }
+  #moreMenu .mi:last-child { border-bottom: 0; }
+  .panel.step { padding: 16px; }
+  .stephead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .stephead h2 { margin: 0; font-size: 1.15rem; }
+  .num { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  details.howto, details.opt { margin: 8px 0; }
+  details.howto > summary, details.opt > summary { cursor: pointer; font-weight: 800; color: var(--accent-dark); padding: 6px 0; }
+  ol.steps { margin: 6px 0 0; padding-left: 1.3rem; color: var(--ink); line-height: 1.5; }
+  ol.steps li { margin-bottom: 10px; }
+  .mock { margin: 8px 0 2px; background: #2b2b2b; color: #fff; border-radius: 14px; padding: 6px 12px; font-size: .9rem; }
+  .mock .mrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .mock .mrow + .mrow { border-top: 1px dashed #666; }
+  .mock .mrow div { flex: 1; min-width: 0; } .mock small { display: block; color: #bbb; }
+  .mock .ico, .mock .chev { font-size: 1.4rem; color: #ddd; } .mock .thumb { width: 26px; height: 36px; border-radius: 4px; background: #5b5b6b; flex: none; }
+  .mock .slide { text-align: center; color: #ffb4a6; font-weight: 800; padding: 6px 0 4px; }
+  .hint { color: var(--soft); border: 2px dashed var(--line); box-shadow: none; background: transparent; line-height: 1.5; }
+  .stats { display: flex; gap: 10px; margin: 6px 0 8px; }
+  .stat { flex: 1; border-radius: 14px; padding: 10px 12px; text-align: center; background: #fff1ec; }
+  .stat.ok { background: #e6f4e6; }
+  .stat .n { font-size: 1.9rem; font-weight: 800; line-height: 1.1; color: var(--accent-dark); }
+  .stat.ok .n { color: var(--good); }
+  .stat .l { font-size: .85rem; color: var(--soft); font-weight: 700; }
+  details.save { margin-top: 6px; } details.save > summary { cursor: pointer; font-weight: 700; color: var(--accent-dark); }
+  .checklist { font-weight: 800; margin: 10px 0 0; }
+  .next { background: #f1f6ff; border-radius: 12px; padding: 10px 12px; color: var(--ink); line-height: 1.45; margin: 10px 0 0; }
 </style>
 </head>
 <body>
 
 <section id="login" hidden>
-  <h1>Download Helper 🎵</h1>
-  <p style="font-weight:700;color:var(--ink)">Find and fix missing downloads on your Yoto player.</p>
-  <p>Finds the playlists that haven't downloaded to your Yoto player, or downloaded before their latest revision, so you know what won't play without Wi-Fi. You record the player's download list in the Yoto app, and this page reads it on your device. Then, if you like, it can send the missing ones to the player so they download.</p>
+  <img class="logo" src="apple-touch-icon.png" alt="" width="84" height="84">
+  <h1>Download Helper</h1>
+  <p class="tagline">Is your Yoto player missing downloads?</p>
+  <p class="lead">Sometimes a Yoto player doesn't download everything in your library. Download Helper finds what was missed, then sends it to your player so it downloads.</p>
+  <ol class="how">
+    <li><b>Record</b><span>Screen-record your player's download list in the Yoto app.</span></li>
+    <li><b>See what's missing</b><span>This page reads the recording on your phone and lists what isn't on the player.</span></li>
+    <li><b>Send</b><span>Tick the missing ones and send them. The player does the downloading.</span></li>
+  </ol>
   <button id="loginBtn" class="primary">Sign in with Yoto</button>
   <p id="loginErr" class="err" hidden></p>
-  <p style="font-size:.9rem">🔒 You sign in on Yoto's own website. This page can view your playlists and players, and start a playlist on your player when you tap Send. It cannot change settings or anything in your account.</p>
-  <details style="font-size:.9rem;color:var(--soft)" open>
-    <summary>What to expect when you sign in</summary>
-    <p>Yoto will show a warning that it can't verify this app. That is normal for a small independent app that hasn't been through Yoto's review. Please check that:</p>
+  <p class="fine">🔒 Your recordings never leave your device. This is an independent hobby app, not made by Yoto.</p>
+  <details class="more">
+    <summary>What access does this need?</summary>
+    <p>You sign in on Yoto's own website (login.yotoplay.com). Yoto will warn that it can't verify this app, which is normal for a small independent app. The app asks to:</p>
     <ul class="plain">
-      <li>the address on the sign-in page is <b>login.yotoplay.com</b>;</li>
-      <li>the access listed is: your playlists, your players, <b>controlling your players</b> (used only to start a playlist so the player downloads it), and staying signed in.</li>
+      <li>see your playlists and players;</li>
+      <li>control your players, only to start a playlist so it downloads and then stop it, when you tap Send;</li>
+      <li>keep you signed in.</li>
     </ul>
-    <p>It only ever sends start and stop to a player, and only when you tap Send. It never changes volume, sleep timers, Bluetooth or any setting, and cannot add or delete anything. Your recordings never leave your device. <a href="privacy.html">Privacy details</a></p>
+    <p>It never changes volume, sleep timers, Bluetooth or any setting, and it can't add or delete anything. <a href="privacy.html">Privacy details</a></p>
   </details>
-  <details style="font-size:.9rem;color:var(--soft)">
+  <details class="more">
     <summary>Set-up note</summary>
     <p>This page's address is <code id="redirectShow"></code><br>It must be listed under "Allowed Callback URLs" in the Yoto developer app. The app also needs the "control players" permission ticked there.</p>
   </details>
@@ -153,27 +206,55 @@
 
 <div id="app" hidden>
   <header>
-    <div><h1>Download Helper</h1><div class="note" style="margin:0">Find and fix missing downloads on your Yoto player</div></div>
-    <button id="techBtn" class="btn">Tech info</button>
+    <div class="brand">
+      <img src="icon-192.png" alt="" width="42" height="42">
+      <div><h1>Download Helper</h1><div class="sub">Find and fix missing downloads on your Yoto player</div></div>
+    </div>
+    <div class="menuwrap">
+      <button id="moreBtn" class="btn" aria-haspopup="true" aria-expanded="false">More</button>
+      <div id="moreMenu" hidden>
+        <button id="forgetBtn" class="mi">Forget "sent" marks</button>
+        <button id="techBtn" class="mi">Tech info</button>
+        <a class="mi" href="privacy.html">Privacy</a>
+        <button id="signOut" class="mi">Sign out</button>
+      </div>
+    </div>
   </header>
 
   <div id="view-check">
-    <div class="panel">
-      <p><b>1.</b> In the Yoto app, open Settings → My Players → your player → Audio download status.</p>
-      <p><b>2.</b> Start a screen recording, then scroll slowly down the whole list (about two seconds per screen) and stop the recording.</p>
-      <p><b>3.</b> Choose the recording below. Screenshots work too, if you only need to check a few. It is read on this device and nothing is uploaded.</p>
+    <div class="panel step">
+      <div class="stephead"><span class="num">1</span><h2>Record your player's download list</h2></div>
+      <p>Yoto doesn't let apps see what is on your player, so Download Helper reads it from a screen recording. It is read on this device and nothing is uploaded.</p>
+      <details class="howto">
+        <summary>Show me how</summary>
+        <ol class="steps">
+          <li>In the Yoto app, tap <b>Settings</b>, then your player, then <b>Audio download status</b>.
+            <div class="mock"><div class="mrow"><span class="ico">☁</span><div><b>Audio download status</b><small>329 of 329 items have been downloaded to this player</small></div><span class="chev">›</span></div></div>
+          </li>
+          <li>Optional: tap the little arrow on "Managing downloads" to fold it away, so the list starts near the top. Make sure the <b>Downloaded</b> list is open.</li>
+          <li>Start your phone's screen recording. On an iPhone, swipe down from the top-right corner and tap the record button. On Android, use Screen record in the quick settings.</li>
+          <li>Scroll slowly down the whole list, about two seconds per screen, then stop the recording.
+            <div class="mock list"><div class="mrow"><span class="thumb"></span><div><b>Playlist title</b><small>Downloaded 3 Dec 2026</small></div></div><div class="mrow"><span class="thumb"></span><div><b>Another playlist</b><small>Downloaded 3 Dec 2026</small></div></div><div class="slide">↓ scroll slowly</div></div>
+          </li>
+          <li>Come back here and choose the recording. Screenshots work too if you only want to check a few.</li>
+        </ol>
+      </details>
       <div class="field">
-        <label class="lbl" for="playerSel">Which player?</label>
+        <label class="lbl" for="playerSel">Which player is the recording of?</label>
         <select id="playerSel"><option value="">Loading players…</option></select>
       </div>
-      <div class="field">
-        <label class="lbl" for="appCount">Number the Yoto app shows (optional)</label>
-        <input id="appCount" type="number" inputmode="numeric" min="0" placeholder="e.g. 307">
-      </div>
+      <details class="opt">
+        <summary>Options</summary>
+        <div class="field">
+          <label class="lbl" for="appCount">The "items downloaded" number (optional)</label>
+          <input id="appCount" type="number" inputmode="numeric" min="0" placeholder="e.g. 329">
+        </div>
+        <p class="note">It is shown on the Audio download status row. It lets me double-check that every download was read.</p>
+      </details>
       <input id="files" type="file" accept="video/*,image/*" multiple hidden>
       <p id="libStatus" class="note" hidden></p>
       <div class="row">
-        <button id="pickBtn" class="primary small" disabled>Choose recording</button>
+        <button id="pickBtn" class="primary small" disabled>Choose your recording</button>
         <button id="retryBtn" class="btn" hidden>Try again</button>
         <button id="cancelBtn" class="btn danger" hidden>Stop</button>
         <button id="tapBtn" class="primary small" hidden>Tap to start reading</button>
@@ -184,11 +265,12 @@
       </div>
     </div>
     <div id="checkMsg" class="err" hidden></div>
+    <div id="nextHint" class="panel hint"><b>2 · What's missing</b> and <b>3 · Send them</b> appear here once your recording has been read.</div>
     <div id="savedBar" class="row" hidden></div>
     <div id="results" hidden></div>
   </div>
 
-  <p class="note foot"><a href="privacy.html">Privacy</a> · <button id="signOut" class="linkbtn">Sign out</button></p>
+  <p class="note foot"><a href="privacy.html">Privacy</a></p>
 </div>
 
 <div id="tech" hidden>
@@ -223,7 +305,7 @@
 <script>
 'use strict';
 
-const VERSION = 'v4.3: Download Helper';
+const VERSION = 'v5.0: Download Helper';
 
 // Optional anonymous visit counter (GoatCounter). Put your GoatCounter site code here, e.g. 'yoto-library-check'. Leave empty for no counter.
 const GOATCOUNTER_CODE = '';
@@ -774,7 +856,7 @@ async function loadDevices() {
     sel.replaceChildren(el('option', { value: '' }, "Couldn't load players (green button playlists won't be checked)"));
     return;
   }
-  sel.replaceChildren(el('option', { value: '' }, state.devices.length ? 'Choose a player…' : "Couldn't load players (green button playlists won't be checked)"));
+  sel.replaceChildren(el('option', { value: '' }, state.devices.length ? 'Choose your player…' : "Couldn't load players (green button playlists won't be checked)"));
   for (const d of state.devices) sel.append(el('option', { value: d.id }, d.name));
 }
 function loadScript(src) {
@@ -1144,17 +1226,22 @@ function renderResults(fresh = true) {
   const r = state.check.result;
   const box = $('results');
   box.replaceChildren();
+  $('nextHint').hidden = !!r;
   if (!r) { box.hidden = true; return; }
   const rk = resultKey(r) + '|' + (r.savedAt || 0);
   if (state.selFor !== rk) { state.sel.clear(); state.selFor = rk; }
   const cmp = r.cmp, total = (r.total || state.cards.length) - cmp.streaming.length;
-  const sum = el('div', { class: 'panel' });
-  const who = r.playerName ? r.playerName + ' has' : 'This player has';
+  const sum = el('div', { class: 'panel step' });
+  sum.append(el('div', { class: 'stephead' }, el('span', { class: 'num' }, '2'), el('h2', {}, "What's missing")));
+  const have = r.presentCount != null ? r.presentCount : cmp.present.length;
   const p = el('p', { class: 'summary' });
-  p.innerHTML = esc(who) + ' <span class="good">' + (r.presentCount != null ? r.presentCount : cmp.present.length) + '</span> of your ' + total + ' playlists' + (cmp.streaming.length ? ' that can download' : '') + '. '
-    + '<span class="' + (cmp.missing.length ? 'bad' : 'good') + '">' + cmp.missing.length + ' missing</span>, '
-    + '<span class="' + (cmp.stale.length ? 'bad' : 'good') + '">' + cmp.stale.length + ' out of date</span>.';
+  p.innerHTML = esc(r.playerName || 'This player') + ' has <span class="good">' + have + '</span> of your ' + total + ' playlists' + (cmp.streaming.length ? ' that can download' : '') + '.';
   sum.append(p);
+  const stats = el('div', { class: 'stats' });
+  const stat = (n, label) => { const d = el('div', { class: 'stat ' + (n ? 'bad' : 'ok') }); d.append(el('div', { class: 'n' }, String(n)), el('div', { class: 'l' }, label)); return d; };
+  stats.append(stat(cmp.missing.length, 'not on the player'), stat(cmp.stale.length, cmp.stale.length === 1 ? 'old version' : 'old versions'));
+  sum.append(stats);
+  if (!cmp.missing.length && !cmp.stale.length) sum.append(el('p', { class: 'summary' }, 'Everything is on the player and up to date. 🎉'));
   if (r.savedAt) sum.append(el('p', { class: 'note' }, 'Checked ' + niceDate(r.savedAt) + ' at ' + new Date(r.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'));
   if (r.appCount) {
     const seen = r.found + r.unmatched.length;
@@ -1165,7 +1252,6 @@ function renderResults(fresh = true) {
     sum.append(n);
   }
   if (cmp.streaming.length) sum.append(el('p', { class: 'note' }, cmp.streaming.length + ' podcasts and radio stations are listed separately below, because they stream and are not meant to download.'));
-  const row = el('div', { class: 'row' });
   const bCopy = el('button', { class: 'btn' }, 'Copy missing list');
   bCopy.addEventListener('click', () => {
     if (!cmp.missing.length) { toast('Nothing is missing'); return; }
@@ -1173,8 +1259,7 @@ function renderResults(fresh = true) {
   });
   const bCsv = el('button', { class: 'btn' }, 'Download CSV');
   bCsv.addEventListener('click', () => saveCsvFile(resultsCsv(r), 'yoto-player-check-' + isoDate(Date.now()) + '.csv', cmp.missing.length + cmp.stale.length));
-  row.append(bCopy, bCsv);
-  sum.append(row);
+  sum.append(el('details', { class: 'save' }, el('summary', {}, 'Save or share this list'), el('div', { class: 'row', style: 'margin-top:8px' }, bCopy, bCsv)));
   box.append(sum);
   const sp = sendPanel(r);
   if (sp) box.append(sp);
@@ -1182,17 +1267,17 @@ function renderResults(fresh = true) {
   const sc = cmp.shortcutMissing.length + cmp.shortcutStale.length;
   if (r.shortcutIds.length) {
     const rows = el('ul', { class: 'rows' });
-    for (const c of cmp.shortcutMissing) rows.append(resultRow(c, 'Not on the player · revised <b>' + esc(niceDate(c.rev)) + '</b>', 'MISSING', 'warn'));
-    for (const x of cmp.shortcutStale) rows.append(resultRow(x.card, 'Downloaded <b>' + esc(niceIso(x.downloaded)) + '</b> · revised <b>' + esc(niceIso(x.revised)) + '</b>', 'OLD', 'warn'));
+    for (const c of cmp.shortcutMissing) rows.append(resultRow(c, 'Not on the player · last changed <b>' + esc(niceDate(c.rev)) + '</b>', 'MISSING', 'warn'));
+    for (const x of cmp.shortcutStale) rows.append(resultRow(x.card, 'Downloaded <b>' + esc(niceIso(x.downloaded)) + '</b> · changed <b>' + esc(niceIso(x.revised)) + '</b>', 'OLD', 'warn'));
     const body = sc ? rows : el('p', { class: 'note' }, 'All ' + Math.max(0, r.shortcutIds.length - cmp.shortcutStreaming.length) + ' green button playlists that can download are on the player and up to date.');
-    box.append(section("Green Button playlists that haven't actually downloaded to the player", sc, sc > 0, body));
+    box.append(section('Green button playlists that need attention', sc, sc > 0, body));
   }
   const miss = el('ul', { class: 'rows' });
-  for (const c of cmp.missing) miss.append(resultRow(c, 'Revised <b>' + esc(niceDate(c.rev)) + '</b>' + '', c.kind === 'club' ? 'CLUB' : 'MINE', c.kind === 'club' ? 'club' : '', r.deviceId));
-  box.append(section('Playlists missing/not actually downloaded to the player:', cmp.missing.length, cmp.missing.length > 0, cmp.missing.length ? miss : el('p', { class: 'note' }, 'Nothing is missing.')));
+  for (const c of cmp.missing) miss.append(resultRow(c, 'Last changed <b>' + esc(niceDate(c.rev)) + '</b>' + '', c.kind === 'club' ? 'CLUB' : 'MINE', c.kind === 'club' ? 'club' : '', r.deviceId));
+  box.append(section('Not on the player', cmp.missing.length, cmp.missing.length > 0, cmp.missing.length ? miss : el('p', { class: 'note' }, 'Nothing is missing.')));
   const old = el('ul', { class: 'rows' });
-  for (const x of cmp.stale) old.append(resultRow(x.card, 'Downloaded <b>' + esc(niceIso(x.downloaded)) + '</b> · revised <b>' + esc(niceIso(x.revised)) + '</b>', x.card.kind === 'club' ? 'CLUB' : 'MINE', x.card.kind === 'club' ? 'club' : '', r.deviceId));
-  box.append(section("Playlists where the most recent revision hasn't downloaded to the player (meaning they won't play if not connected to Wi-Fi)", cmp.stale.length, cmp.stale.length > 0, cmp.stale.length ? old : el('p', { class: 'note' }, 'Nothing is out of date.')));
+  for (const x of cmp.stale) old.append(resultRow(x.card, 'Downloaded <b>' + esc(niceIso(x.downloaded)) + '</b> · changed <b>' + esc(niceIso(x.revised)) + '</b>', x.card.kind === 'club' ? 'CLUB' : 'MINE', x.card.kind === 'club' ? 'club' : '', r.deviceId));
+  box.append(section('Old version on the player', cmp.stale.length, cmp.stale.length > 0, cmp.stale.length ? el('div', {}, el('p', { class: 'note' }, "These downloaded before the playlist was last changed, so the player may have an older version, or may not play without Wi-Fi."), old) : el('p', { class: 'note' }, 'Nothing is out of date.')));
   if (r.unmatched.length) {
     const ul = el('ul', { class: 'plain' });
     for (const [t, c] of r.unmatched.slice(0, 40)) ul.append(el('li', {}, t + ' (seen ' + c + '×)'));
@@ -1551,7 +1636,7 @@ function finishUi() {
     return (i + 1) + '. ' + r.title + ': ' + t;
   });
   $('rbResults').textContent = lines.join('\n') + (tx.haltNote ? '\n\n' + tx.haltNote : '')
-    + "\n\nThis page can't see download progress. Check the Yoto app's Audio download status, or do a new recording check later.";
+    + '\n\nWhat happens next: in the Yoto app, each playlist shows under "Not downloaded" and then downloads over the next 20 to 30 minutes. Keep the player plugged in and on Wi-Fi. To confirm they arrived, record the download list again later.';
   if (dev) for (const r of tx.results) if (wentThrough(r)) { markSent(dev.id, r.cardId, outcomeOf(r) === 'probable'); state.sel.delete(r.cardId); }
   $('rbTitle').textContent = 'Finished';
   $('rbClose').hidden = tx.pendingStop;
@@ -1571,28 +1656,27 @@ function selectedCards(r) {
 function sendPanel(r) {
   const cmp = r.cmp;
   if (!cmp.missing.length && !cmp.stale.length) return null;
-  const panel = el('div', { class: 'panel', id: 'sendPanel' });
+  const panel = el('div', { class: 'panel step', id: 'sendPanel' });
+  panel.append(el('div', { class: 'stephead' }, el('span', { class: 'num' }, '3'), el('h2', {}, 'Send them to ' + (r.playerName || 'the player'))));
   if (!r.deviceId) {
-    panel.append(el('p', { class: 'summary' }, 'Send to a player'),
-      el('p', { class: 'note' }, 'To send playlists to a player, choose the player in the "Which player?" box above before you check.'));
+    panel.append(el('p', { class: 'note' }, 'To send playlists to a player, choose the player in step 1 before you read a recording.'));
     return panel;
   }
-  const name = r.playerName || 'the player';
-  panel.append(el('p', { class: 'summary' }, 'Send to ' + name),
-    el('p', { class: 'note' }, 'Tick the missing or out-of-date playlists below, then send them. Each one is started on the player for ' + SEND.playSeconds + ' seconds so it downloads, then stopped (about 25 seconds each, up to ' + SEND.max + ' at a time). Keep this page open while it runs.'));
+  panel.append(el('p', {}, 'Tick the playlists below, then press Send. Each one plays for about ' + SEND.playSeconds + ' seconds so the player starts downloading it, then stops. Up to ' + SEND.max + ' at a time, about half a minute each. Keep this page open.'));
   const row = el('div', { class: 'row' });
   const mk = (label, fn) => { const b = el('button', { class: 'btn' }, label); b.addEventListener('click', () => { fn(); syncPicks(); updateSendPanel(); }); return b; };
   row.append(
     mk('Tick all missing', () => { for (const c of cmp.missing) if (!sentSure(r.deviceId, c.id)) state.sel.add(c.id); }),
-    mk('Tick all out of date', () => { for (const x of cmp.stale) if (!sentSure(r.deviceId, x.card.id)) state.sel.add(x.card.id); }),
-    mk('Clear', () => state.sel.clear()),
-    mk('Forget "sent" marks', () => { clearSent(r.deviceId); renderResults(false); }));
+    mk('Tick all old versions', () => { for (const x of cmp.stale) if (!sentSure(r.deviceId, x.card.id)) state.sel.add(x.card.id); }),
+    mk('Clear', () => state.sel.clear()));
   panel.append(row, el('p', { class: 'note', id: 'sendInfo' }));
-  const l1 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk1' }), el('span', {}, 'The player is plugged in, showing red numbers, nothing is playing, and nobody is using it.'));
-  const l2 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk2' }), el('span', {}, "I've checked the player's volume is turned to a level I'm happy for it to play at right now."));
+  panel.append(el('p', { class: 'checklist' }, 'Before you send'));
+  const l1 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk1' }), el('span', {}, 'The player is plugged in, switched on and on Wi-Fi, with nothing playing and no card inside. Nobody is using it.'));
+  const l2 = el('label', { class: 'ck' }, el('input', { type: 'checkbox', id: 'sendCk2' }), el('span', {}, "I've checked the volume is at a level I'm happy with. Each playlist plays briefly."));
   const btn = el('button', { class: 'primary small', id: 'sendBtn' }, 'Send');
   btn.addEventListener('click', sendSelected);
   panel.append(l1, l2, el('div', { class: 'row' }, btn), el('p', { class: 'note', id: 'sendWhy' }));
+  if (Object.keys(state.sent[r.deviceId] || {}).length) panel.append(el('p', { class: 'next' }, 'Already sent some? In the Yoto app they show under "Not downloaded", then download over the next 20 to 30 minutes. Record the list again later to check.'));
   return panel;
 }
 function syncPicks() { for (const cb of document.querySelectorAll('#results .pick')) cb.checked = state.sel.has(cb.dataset.id); }
@@ -1667,7 +1751,15 @@ function wire() {
   $('pickBtn').addEventListener('click', () => $('files').click());
   $('files').addEventListener('change', (e) => { const f = Array.from(e.target.files || []); if (f.length) runCheck(f); });
   $('cancelBtn').addEventListener('click', () => { state.check.cancel = true; $('cancelBtn').hidden = true; setProgress('Stopping…', null); });
-  $('techBtn').addEventListener('click', openTech);
+  $('techBtn').addEventListener('click', () => { $('moreMenu').hidden = true; openTech(); });
+  $('moreBtn').addEventListener('click', (e) => { e.stopPropagation(); const m = $('moreMenu'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', String(!m.hidden)); });
+  document.addEventListener('click', (e) => { const m = $('moreMenu'); if (!m.hidden && !m.contains(e.target)) { m.hidden = true; $('moreBtn').setAttribute('aria-expanded', 'false'); } });
+  $('forgetBtn').addEventListener('click', () => {
+    $('moreMenu').hidden = true;
+    const r = state.check.result;
+    if (!r || !r.deviceId) { toast('Nothing to forget yet'); return; }
+    clearSent(r.deviceId); renderResults(false); toast('Cleared the "sent" marks');
+  });
   $('results').addEventListener('change', (e) => {
     const t = e.target;
     if (t && t.classList && t.classList.contains('pick')) { if (t.checked) state.sel.add(t.dataset.id); else state.sel.delete(t.dataset.id); updateSendPanel(); }
@@ -1684,7 +1776,7 @@ function wire() {
     if (!confirm('Sign out? This also clears your saved results from this device.')) return;
     unstore('lc_tokens'); unstore('lc_library'); unstore('lc_results'); unstore('lc_sent');
     state.cards = []; state.devices = null; state.saved = {}; state.sent = {}; state.sel.clear(); state.libFresh = false; state.loadError = null;
-    state.check.result = null; $('results').hidden = true; $('results').replaceChildren(); $('savedBar').hidden = true;
+    state.check.result = null; $('results').hidden = true; $('results').replaceChildren(); $('savedBar').hidden = true; $('nextHint').hidden = false; $('moreMenu').hidden = true;
     $('tech').hidden = true; showLogin();
   });
 }
