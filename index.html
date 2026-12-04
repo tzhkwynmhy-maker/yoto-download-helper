@@ -305,7 +305,7 @@
 <script>
 'use strict';
 
-const VERSION = 'v5.0: Download Helper';
+const VERSION = 'v5.1: Download Helper';
 
 // Optional anonymous visit counter (GoatCounter). Put your GoatCounter site code here, e.g. 'yoto-library-check'. Leave empty for no counter.
 const GOATCOUNTER_CODE = '';
@@ -1662,7 +1662,7 @@ function sendPanel(r) {
     panel.append(el('p', { class: 'note' }, 'To send playlists to a player, choose the player in step 1 before you read a recording.'));
     return panel;
   }
-  panel.append(el('p', {}, 'Tick the playlists below, then press Send. Each one plays for about ' + SEND.playSeconds + ' seconds so the player starts downloading it, then stops. Up to ' + SEND.max + ' at a time, about half a minute each. Keep this page open.'));
+  panel.append(el('p', {}, 'Tick the playlists below, then press Send. Each one plays for about ' + SEND.playSeconds + ' seconds so the player starts downloading it, then stops. Up to ' + SEND.max + ' at a time, about half a minute each. Keep this page open; the screen is kept awake while it sends.'));
   const row = el('div', { class: 'row' });
   const mk = (label, fn) => { const b = el('button', { class: 'btn' }, label); b.addEventListener('click', () => { fn(); syncPicks(); updateSendPanel(); }); return b; };
   row.append(
@@ -1709,6 +1709,7 @@ async function sendSelected() {
   const list = cards.map((c, i) => (n > 1 ? (i + 1) + '. ' : '') + c.title).join('\n');
   if (!window.confirm('Send to "' + dev.name + '":\n\n' + list + '\n\nEach plays for ' + SEND.playSeconds + ' seconds, then is stopped' + (n > 1 ? ' before the next one starts.' : '.') + ' Keep this page open.')) return;
   tx.busy = true; tx.cancel = false; tx.results = []; tx.haltNote = ''; tx.device = dev; tx.run = null;
+  wakeOn();
   $('rbTitle').textContent = 'Sending to ' + dev.name; $('rbResults').textContent = ''; $('rbClose').hidden = true; $('rbStopPlayer').hidden = true; $('runbox').hidden = false;
   for (const id of ['sendCk1', 'sendCk2']) { const b = $(id); if (b) b.checked = false; }   // confirm again before the next send
   updateSendPanel();
@@ -1725,9 +1726,30 @@ async function sendSelected() {
       if (i < n - 1) { $('rbCount').textContent = 'Next soon…'; rbMsg2('soft', ''); await sleep(SEND.gapMs); }
     }
   } catch (e) { tx.haltNote = 'Something went wrong: ' + (e.message || e); }
-  tx.busy = false; txClear();
+  tx.busy = false; txClear(); wakeOff();
   finishUi();
 }
+
+/* ---------- keep the screen awake while sending ---------- */
+const WL_VIDEO = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAANzbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAp10cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAQAAABAAAAAAIVbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABwG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAYBzdGJsAAAAvHN0c2QAAAAAAAAAAQAAAKxhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMmF2Y0MBZAAK/+EAF2dkAAqs2V7ARAAAAwAEAAADACg8SJZYAQAEaO+Py/34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAXoAAAF6AAAAAYc3R0cwAAAAAAAAABAAAABQAACAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAADhjdHRzAAAAAAAAAAUAAAABAAAQAAAAAAEAACgAAAAAAQAAEAAAAAABAAAAAAAAAAEAAAgAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAFAAAAAQAAAChzdHN6AAAAAAAAAAAAAAAFAAACxAAAAAwAAAAMAAAADAAAAAwAAAAUc3RjbwAAAAAAAAABAAADowAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAL8bWRhdAAAAqoGBf//ptxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMxMDggMzFlMTlmOSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjMgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0xIHJlZj0xIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDM6MHgzIG1lPWhleCBzdWJtZT0yIHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTAgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0wIDh4OGRjdD0xIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PTAgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MyBiX3B5cmFtaWQ9MiBiX2FkYXB0PTEgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0xIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9MTAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAEmWIhAAS/+T/BeD+9Dtfd7P/gQAAAAhBmiQYh//+4AAAAAhBnkJCCH+rgQAAAAgBnmFEP/+zgAAAAAgBnmNEP/+zgQ==';
+const wl = { lock: null, video: null, want: false };
+async function wakeOn() {
+  wl.want = true;
+  try { if ('wakeLock' in navigator && !wl.lock) { wl.lock = await navigator.wakeLock.request('screen'); wl.lock.addEventListener('release', () => { wl.lock = null; }); txNote('Screen kept awake (wake lock)'); } } catch (e) { wl.lock = null; txNote('Wake lock refused: ' + (e.message || e)); }
+  if (!wl.lock) {   // fallback for browsers without the Wake Lock API: a tiny silent looping video
+    try {
+      if (!wl.video) { const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.loop = true; v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none;left:0;top:0'; v.src = WL_VIDEO; document.body.append(v); wl.video = v; }
+      await wl.video.play(); txNote('Screen kept awake (video fallback)');
+    } catch (e) { txNote('Could not keep the screen awake: ' + (e.message || e)); }
+  }
+}
+function wakeOff() {
+  wl.want = false;
+  try { if (wl.lock) wl.lock.release(); } catch (e) {}
+  wl.lock = null;
+  try { if (wl.video) wl.video.pause(); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wl.want) wakeOn(); });
 
 /* ---------- tech info ---------- */
 function techText() {
