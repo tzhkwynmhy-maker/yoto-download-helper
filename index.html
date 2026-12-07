@@ -302,7 +302,7 @@
 <script>
 'use strict';
 
-const VERSION = 'v5.3: Download Helper';
+const VERSION = 'v5.4: Download Helper';
 
 // Optional anonymous visit counter (GoatCounter). Put your GoatCounter site code here, e.g. 'yoto-library-check'. Leave empty for no counter.
 const GOATCOUNTER_CODE = '';
@@ -1321,8 +1321,8 @@ function sentSure(deviceId, id) { const w = (state.sent[deviceId] || {})[id]; re
 function stateProblems(device, status, event) {
   const out = [];
   if (!device) { out.push('Choose a player first.'); return out; }
-  if (device.online === false) out.push('The player says it is offline. Switch it on and check its Wi-Fi.');
-  if (!status && !event) { out.push("The player did not say what it is doing, so this page can't tell it is idle. Press a button on it to wake it, then try again."); return out; }
+  // "online" from Yoto's player list can be out of date (players nap when idle), so only trust what the player itself says over its connection.
+  if (!status && !event) { out.push(device.online === false ? 'The player did not answer, and Yoto lists it as offline. Check it is switched on, plugged in and on Wi-Fi, press a button on it to wake it, then try again.' : "The player did not say what it is doing, so this page can't tell it is idle. Press a button on it to wake it, then try again."); return out; }
   const playing = (status && String(status.playingStatus || '').toLowerCase() === 'playing') || (event && String(event.playbackStatus || '').toLowerCase() === 'playing');
   if (playing) out.push('The player is playing something right now. Pause it first.');
   if (status && status.cardInserted === true) out.push('There is a card in the player. Take it out first.');
@@ -1707,6 +1707,7 @@ async function sendSelected() {
   if (!window.confirm('Send to "' + dev.name + '":\n\n' + list + '\n\nEach plays for ' + SEND.playSeconds + ' seconds, then is stopped' + (n > 1 ? ' before the next one starts.' : '.') + ' Keep this page open.')) return;
   tx.busy = true; tx.cancel = false; tx.results = []; tx.haltNote = ''; tx.device = dev; tx.run = null;
   wakeOn();
+  try { const res = await api('/device-v2/devices/mine'); const fd = (res.devices || []).find((x) => x.deviceId === dev.id); if (fd) dev.online = fd.online; } catch (e) { /* best effort */ }
   $('rbTitle').textContent = 'Sending to ' + dev.name; $('rbResults').textContent = ''; $('rbClose').hidden = true; $('rbStopPlayer').hidden = true; $('runbox').hidden = false;
   for (const id of ['sendCk1', 'sendCk2']) { const b = $(id); if (b) b.checked = false; }   // confirm again before the next send
   updateSendPanel();
