@@ -243,14 +243,11 @@
         <label class="lbl" for="playerSel">Which player is the recording of?</label>
         <select id="playerSel"><option value="">Loading players…</option></select>
       </div>
-      <details class="opt">
-        <summary>Options</summary>
-        <div class="field">
-          <label class="lbl" for="appCount">The "items downloaded" number (optional)</label>
-          <input id="appCount" type="number" inputmode="numeric" min="0" placeholder="e.g. 329">
-        </div>
-        <p class="note">It is shown on the Audio download status row. It lets me double-check that every download was read.</p>
-      </details>
+      <div class="field">
+        <label class="lbl" for="appCount">Type here how many playlists the Yoto app settings says are downloaded to your player</label>
+        <input id="appCount" type="number" inputmode="numeric" min="0" placeholder="e.g. 329">
+      </div>
+      <p class="note">Optional. It is shown on the Audio download status row, e.g. "329 of 329 items have been downloaded". It lets me double-check that every download was read.</p>
       <input id="files" type="file" accept="video/*,image/*" multiple hidden>
       <p id="libStatus" class="note" hidden></p>
       <div class="row">
@@ -305,7 +302,7 @@
 <script>
 'use strict';
 
-const VERSION = 'v5.1: Download Helper';
+const VERSION = 'v5.3: Download Helper';
 
 // Optional anonymous visit counter (GoatCounter). Put your GoatCounter site code here, e.g. 'yoto-library-check'. Leave empty for no counter.
 const GOATCOUNTER_CODE = '';
